@@ -3,52 +3,75 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mini LLM Web App</title>
+    <title>Mini LLM Web App v2</title>
     <style>
-        body { font-family: sans-serif; margin: 20px; display: flex; flex-direction: column; height: 100vh; }
-        .container { display: flex; gap: 20px; flex: 1; }
-        .window { border: 1px solid #ccc; padding: 15px; border-radius: 8px; flex: 1; display: flex; flex-direction: column; }
-        h2 { margin-top: 0; }
-        textarea { width: 100%; height: 100px; margin-bottom: 10px; }
-        .chat-history { border: 1px solid #eee; flex: 1; overflow-y: auto; margin-bottom: 10px; padding: 10px; background: #f9f9f9; }
-        .controls { display: flex; gap: 10px; align-items: center; }
-        .message { margin-bottom: 10px; }
-        .user { color: blue; }
-        .bot { color: green; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; background-color: #f0f2f5; display: flex; flex-direction: column; height: 100vh; }
+        header { background-color: #007bff; color: white; padding: 1rem; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .container { display: flex; gap: 20px; flex: 1; padding: 20px; overflow: hidden; }
+        .window { background: white; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        h2 { background: #f8f9fa; margin: 0; padding: 15px; border-bottom: 1px solid #eee; font-size: 1.1rem; color: #333; }
+
+        /* 学習ウィンドウ */
+        .train-container { padding: 15px; display: flex; flex-direction: column; gap: 10px; }
+        textarea { width: 100%; height: 200px; padding: 10px; border: 1px solid #ddd; border-radius: 8px; resize: none; font-size: 0.9rem; box-sizing: border-box; }
+        .controls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; align-items: center; }
+        .controls button { padding: 10px; border: none; border-radius: 6px; background: #28a745; color: white; cursor: pointer; transition: background 0.2s; }
+        .controls button:hover { background: #218838; }
+        .hint { font-size: 0.8rem; color: #666; margin-top: 5px; }
+
+        /* 会話ウィンドウ */
+        .chat-history { flex: 1; overflow-y: auto; padding: 15px; background: #f9f9f9; display: flex; flex-direction: column; gap: 10px; }
+        .message { max-width: 80%; padding: 10px 15px; border-radius: 18px; font-size: 0.95rem; line-height: 1.4; }
+        .user { align-self: flex-end; background-color: #007bff; color: white; border-bottom-right-radius: 2px; }
+        .bot { align-self: flex-start; background-color: #e9ecef; color: #333; border-bottom-left-radius: 2px; }
+        .chat-input-area { padding: 15px; border-top: 1px solid #eee; display: flex; gap: 10px; }
+        input[type="text"] { flex: 1; padding: 10px 15px; border: 1px solid #ddd; border-radius: 20px; outline: none; }
+        .send-btn { background: #007bff; color: white; border: none; border-radius: 20px; padding: 0 20px; cursor: pointer; }
     </style>
 </head>
 <body>
-    <h1>超最小構成 ミニLLM</h1>
+    <header>
+        <h1>超最小構成 ミニLLM v2 (会話特化型)</h1>
+    </header>
 
     <div class="container">
         <!-- 学習ウィンドウ -->
         <div class="window" id="train-window">
-            <h2>学習ウィンドウ</h2>
-            <textarea id="train-text" placeholder="ここに学習させたい日本語のテキストを入力してください..."></textarea>
-            <div class="controls">
-                <label>反復回数:</label>
-                <button onclick="trainModel(1)">1回学習</button>
-                <button onclick="trainModel(5)">5回学習</button>
-                <button onclick="trainModel(10)">10回学習</button>
-                <button onclick="trainModel(50)">50回学習</button>
+            <h2>学習ウィンドウ (会話形式推奨)</h2>
+            <div class="train-container">
+                <textarea id="train-text" placeholder="会話形式での学習例：
+ユーザー：こんにちは
+AI：こんにちは！何かお手伝いしましょうか？
+ユーザー：今日の天気は？
+AI：晴れですよ。"></textarea>
+                <div class="hint">※「ユーザー：」「AI：」の形式で学習させると対話性能が向上します。</div>
+                <div class="controls">
+                    <button onclick="trainModel(1)">1回学習</button>
+                    <button onclick="trainModel(5)">5回学習</button>
+                    <button onclick="trainModel(10)">10回学習</button>
+                    <button onclick="trainModel(50)">50回学習</button>
+                </div>
+                <p id="train-status" style="margin:0; font-size:0.9rem; color: #28a745;"></p>
             </div>
-            <p id="train-status"></p>
         </div>
 
         <!-- 会話ウィンドウ -->
         <div class="window" id="chat-window">
             <h2>会話ウィンドウ</h2>
             <div class="chat-history" id="chat-history"></div>
-            <div class="controls">
-                <input type="text" id="chat-prompt" style="flex: 1;" placeholder="話しかけてください..." onkeypress="if(event.key==='Enter') sendMessage()">
-                <button onclick="sendMessage()">送信</button>
+            <div class="chat-input-area">
+                <input type="text" id="chat-prompt" placeholder="メッセージを入力..." onkeypress="if(event.key==='Enter') sendMessage()">
+                <button class="send-btn" onclick="sendMessage()">送信</button>
             </div>
         </div>
     </div>
 
     <script>
+        let chatHistoryText = "";
+
         async function trainModel(iterations) {
-            const text = document.getElementById('train-text').value;
+            const textInput = document.getElementById('train-text');
+            const text = textInput.value;
             const status = document.getElementById('train-status');
 
             if (!text) {
@@ -69,36 +92,46 @@
             });
             const data = await response.json();
             status.innerText = data.message;
-            document.getElementById('train-text').value = '';
+            textInput.value = '';
         }
 
         async function sendMessage() {
             const promptInput = document.getElementById('chat-prompt');
             const prompt = promptInput.value;
-            const history = document.getElementById('chat-history');
-
             if (!prompt) return;
 
-            appendMessage('あなた', prompt, 'user');
+            appendMessage(prompt, 'user');
             promptInput.value = '';
 
             const formData = new FormData();
             formData.append('prompt', prompt);
+            formData.append('history', chatHistoryText);
             formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
 
-            const response = await fetch('/chat/', {
-                method: 'POST',
-                body: formData
-            });
-            const data = await response.json();
-            appendMessage('ミニLLM', data.response, 'bot');
+            try {
+                const response = await fetch('/chat/', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                appendMessage(data.response, 'bot');
+
+                // Update history text for next context
+                chatHistoryText += `ユーザー：${prompt}\nAI：${data.response}\n`;
+                // Keep history reasonably short for N-gram
+                if (chatHistoryText.length > 500) {
+                    chatHistoryText = chatHistoryText.slice(-500);
+                }
+            } catch (e) {
+                appendMessage("エラーが発生しました。", 'bot');
+            }
         }
 
-        function appendMessage(sender, text, className) {
+        function appendMessage(text, className) {
             const history = document.getElementById('chat-history');
             const div = document.createElement('div');
             div.className = 'message ' + className;
-            div.innerHTML = `<strong>${sender}:</strong> ${text}`;
+            div.innerText = text;
             history.appendChild(div);
             history.scrollTop = history.scrollHeight;
         }

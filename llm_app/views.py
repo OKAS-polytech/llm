@@ -27,6 +27,12 @@ def train(request):
 def chat(request):
     if request.method == 'POST':
         prompt = request.POST.get('prompt', '')
-        response = llm.generate(prompt)
+        history = request.POST.get('history', '')
+
+        # Format for conversation-aware generation
+        # We append "AI：" to the end of the prompt to encourage the model to reply as the AI
+        full_prompt = f"{history}ユーザー：{prompt}\nAI："
+
+        response = llm.generate(full_prompt)
         return JsonResponse({'status': 'success', 'response': response})
     return JsonResponse({'status': 'error', 'message': 'Invalid request'}, status=400)
